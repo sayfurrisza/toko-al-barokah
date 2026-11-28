@@ -283,7 +283,7 @@ var INTI = (function () {
    KASIR WARUNG v3 — aplikasi HP yang tetap jalan tanpa internet.
    Transaksi disimpan di HP (antrean) lalu dikirim ke Google Sheet saat ada internet.
    ===================================================================== */
-var VERSI = '3.0.1', K = 'kw3_', A = INTI.A, n = INTI.n, r2 = INTI.r2;
+var VERSI = '3.0.2', K = 'kw3_', A = INTI.A, n = INTI.n, r2 = INTI.r2;
 function baca(k, d){ try{ var v=localStorage.getItem(K+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } }
 function simpan(k, v){ try{ localStorage.setItem(K+k, JSON.stringify(v)); return true; }catch(e){ pesan('Memori HP penuh. Hubungi pemilik.', true); return false; } }
 
@@ -495,6 +495,7 @@ function layarPasang(){
 
 /* ---------------------------------------------------------------- BERANDA */
 LAYAR.beranda=function(){
+  setTimeout(cobaMuatUlang,300);
   var perlu=daftarSaran().filter(function(s){return s.level<=1;}).length, f=S.cfg.huruf||'sedang';
   var kasbon=daftarPihak('piutang').filter(function(p){return p.saldo>0;}).length;
   var habis=daftarAktif().filter(function(b){return b.stok<=b.min;}).length;
@@ -1200,7 +1201,13 @@ AKSI.segarLaporan=function(){ if(S.memuatLap) return; var e=$('lapBulan'); if(e&
 AKSI.pilihBulan=function(d){ S.bulanLap=+d.v; var e=$('lapBulan'); if(e) e.innerHTML=gambarLaporan(); };
 
 /* ---------------------------------------------------------------- mulai */
-if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
+  var adaPengendali=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){ setInterval(function(){ r.update().catch(function(){}); }, 30*60000); }).catch(function(){});
+  // versi baru aktif: muat ulang sendiri saat di beranda dan belanjaan kosong
+  navigator.serviceWorker.addEventListener('controllerchange', function(){ if(adaPengendali){ S.versiBaru=true; cobaMuatUlang(); } adaPengendali=true; });
+}
+function cobaMuatUlang(){ if(S.versiBaru && S.layar==='beranda' && !S.keranjang.length && !lapisan().innerHTML) location.reload(); }
 if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
 render();
 if(S.cfg) jadwalSinkron(800);
