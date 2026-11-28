@@ -283,7 +283,7 @@ var INTI = (function () {
    KASIR WARUNG v3 — aplikasi HP yang tetap jalan tanpa internet.
    Transaksi disimpan di HP (antrean) lalu dikirim ke Google Sheet saat ada internet.
    ===================================================================== */
-var VERSI = '3.0.0', K = 'kw3_', A = INTI.A, n = INTI.n, r2 = INTI.r2;
+var VERSI = '3.0.1', K = 'kw3_', A = INTI.A, n = INTI.n, r2 = INTI.r2;
 function baca(k, d){ try{ var v=localStorage.getItem(K+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } }
 function simpan(k, v){ try{ localStorage.setItem(K+k, JSON.stringify(v)); return true; }catch(e){ pesan('Memori HP penuh. Hubungi pemilik.', true); return false; } }
 
@@ -377,7 +377,7 @@ function catat(ev){
     var batas=Date.now()-45*86400000; S.riwayat.ev=S.riwayat.ev.filter(function(x){return x.t>=batas;}).slice(0,12000);
     simpan('riwayat',S.riwayat);
   }
-  ubahData(); jadwalSinkron(3000);
+  ubahData(); S.lap=null; jadwalSinkron(3000);
 }
 var _jadwal=null;
 function jadwalSinkron(ms){ clearTimeout(_jadwal); _jadwal=setTimeout(sinkron, ms||0); }
@@ -447,7 +447,7 @@ function selesaiPenuh(judul, isi){
 }
 function atas(judul, kembali){ return '<div class="atas">'+(kembali?'<button class="kembali" data-aksi="ke" data-l="'+kembali+'">‹ Kembali</button>':'')+'<h1>'+esc(judul)+'</h1></div><div class="status" id="status"></div>'; }
 function ke(layar, d){ S.layar=layar; S.d=d||{}; lapisan().innerHTML=''; render(); window.scrollTo(0,0); }
-function segarkan(){ var a=document.activeElement; if((a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))||lapisan().innerHTML){ gambarStatus(); return; } render(); }
+function segarkan(){ var a=document.activeElement; if((a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))||lapisan().innerHTML){ gambarStatus(); return; } var y=window.scrollY; render(); window.scrollTo(0,y); }
 function render(){
   document.documentElement.style.setProperty('--fs', ({kecil:'18px',sedang:'20px',besar:'23px'})[(S.cfg&&S.cfg.huruf)||'sedang']);
   if(!S.cfg || !S.server.pengaturan) return layarPasang();
@@ -908,10 +908,15 @@ function layarKasbonOrang(){
   h+='<input class="angka" id="kbJml" data-masuk="kbJml" inputmode="numeric" style="margin-top:10px" placeholder="atau ketik" value="'+(d.jumlah||'')+'">';
   if(!d.akun) d.akun=A.KAS;
   h+='<div class="label">'+(piut?'Uang masuk ke':'Dibayar dari')+'</div>'+pilihan('akun',akunUang().filter(function(a){return a.kode!==A.DEPOSIT;}).map(function(a){return [a.kode,esc(a.nama)];}),d.akun);
-  h+='<button class="btn hijau besar" data-aksi="simpanKasbon">✔ SIMPAN</button><h2>Riwayat</h2><div id="riwayatOrang"><p class="muted">'+(navigator.onLine===false?'Riwayat lengkap muncul saat ada internet.':'Memuat...')+'</p></div></main>';
+  h+='<button class="btn hijau besar" data-aksi="simpanKasbon">✔ SIMPAN</button><h2>Riwayat</h2><div id="riwayatOrang">'+gambarRiwayat()+'</div></main>';
   $('app').innerHTML=h;
-  if(navigator.onLine!==false) kirim({action:'riwayatPihak',nama:d.nama}).then(function(r){ var e=$('riwayatOrang'); if(!e) return;
-    e.innerHTML='<div class="kartu">'+(r.map(function(x){ var tambah=(x.akun===A.PIUTANG?x.d:x.k); return '<div class="baris"><span>'+new Date(x.t).toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' · '+esc(x.ket)+'</span><b class="'+(tambah?'buruk':'baik')+'">'+(tambah?'+'+rp(tambah):'−'+rp(x.akun===A.PIUTANG?x.k:x.d))+'</b></div>'; }).join('')||'<span class="muted">Belum ada riwayat di server.</span>')+'</div>'; }).catch(function(){});
+  if(d.riwayat==null && !d.memuatRiwayat && navigator.onLine!==false){ d.memuatRiwayat=true;
+    kirim({action:'riwayatPihak',nama:d.nama}).then(function(r){ d.riwayat=r; d.memuatRiwayat=false; var e=$('riwayatOrang'); if(e) e.innerHTML=gambarRiwayat(); })
+      .catch(function(){ d.memuatRiwayat=false; d.riwayat=[]; var e=$('riwayatOrang'); if(e) e.innerHTML='<p class="muted">Riwayat gagal dimuat.</p>'; }); }
+}
+function gambarRiwayat(){
+  var r=S.d.riwayat; if(r==null) return '<p class="muted">'+(navigator.onLine===false?'Riwayat lengkap muncul saat ada internet.':'Memuat...')+'</p>';
+  return '<div class="kartu">'+(r.map(function(x){ var tambah=(x.akun===A.PIUTANG?x.d:x.k); return '<div class="baris"><span>'+new Date(x.t).toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' · '+esc(x.ket)+'</span><b class="'+(tambah?'buruk':'baik')+'">'+(tambah?'+'+rp(tambah):'−'+rp(x.akun===A.PIUTANG?x.k:x.d))+'</b></div>'; }).join('')||'<span class="muted">Belum ada riwayat di server.</span>')+'</div>';
 }
 AKSI.kbJml=function(d){ S.d.jumlah=+d.v; render(); };
 MASUK.kbJml=function(v){ S.d.jumlah=angka(v); };
@@ -1140,7 +1145,7 @@ LAYAR.pemilik=function(){
     h+='<h2>Saldo sekarang</h2><div class="kartu">'+akunUang().map(function(a){ return '<div class="baris"><span>'+esc(a.nama)+'</span><b>'+rp(saldoAkun(a.kode))+'</b></div>'; }).join('')+
       '<div class="baris"><span>Kasbon pelanggan</span><b>'+rp(daftarPihak('piutang').reduce(function(s,p){return s+p.saldo;},0))+'</b></div><div class="baris"><span>Utang ke grosir</span><b>'+rp(daftarPihak('utang').reduce(function(s,p){return s+p.saldo;},0))+'</b></div>'+
       '<div class="baris"><span>Nilai stok (modal)</span><b>'+rp(daftarAktif().reduce(function(s,b){return s+Math.max(0,b.stok)*n(b.modal);},0))+'</b></div></div>';
-    h+='<h2>Laporan bulanan</h2><div id="lapBulan"><p class="muted">'+(navigator.onLine===false?'Perlu internet.':'Memuat...')+'</p></div><p class="muted">Versi lengkap ada di Google Sheet, tab "Laporan Bulanan" (diperbarui tiap jam).</p>';
+    h+='<div class="antara"><h2>Laporan bulanan</h2><button class="btn garis" style="width:auto;margin:0;min-height:44px;padding:6px 12px" data-aksi="segarLaporan">↻ Perbarui</button></div><div id="lapBulan">'+gambarLaporan()+'</div><p class="muted">Versi lengkap ada di Google Sheet, tab "Laporan Bulanan" (diperbarui tiap jam).</p>';
   } else if(d.tab==='barang'){
     h+='<button class="btn hijau" data-aksi="barangBaru" data-dari="pemilik">＋ Tambah barang</button><input style="margin-top:12px" data-masuk="cariPemilik" placeholder="🔍 Cari barang untuk diubah" autocomplete="off"><div id="hasil"></div>'+
       '<p class="muted">Mengisi banyak barang sekaligus lebih cepat langsung di sheet Barang lewat laptop.</p>';
@@ -1154,7 +1159,7 @@ LAYAR.pemilik=function(){
     h+='<h2>HP ini</h2><div class="kartu">Pemakai <b>'+esc(S.cfg.kasir)+'</b> · kode '+esc(S.cfg.perangkat)+' · versi '+VERSI+'<button class="btn garis" data-aksi="keluarPemilik">Keluar dari mode pemilik</button></div>';
   }
   $('app').innerHTML=h.replace(/data-aksi="pilih" data-k="tab"/g,'data-aksi="pilih" data-k="tab"')+'</main>';
-  if((d.tab||'laporan')==='laporan' && navigator.onLine!==false) muatLaporanBulan();
+  if((d.tab||'laporan')==='laporan' && !S.lap && !S.memuatLap && navigator.onLine!==false) muatLaporanBulan();
 };
 MASUK.cariPemilik=function(v){ daftarCari('hasil',v.trim(),function(b){ return '<div class="kartu klik" data-aksi="ubahBarang" data-id="'+b.id+'"><div class="nama">'+esc(b.nama)+'</div><div class="muted">'+esc(b.kategori)+' · '+esc(b.profil)+' · stok '+esc(fmtStok(b))+'</div></div>'; }); };
 AKSI.ubahBarang=function(d){ ke('formBarang',{id:d.id,dari:'pemilik'}); };
@@ -1164,28 +1169,35 @@ AKSI.sinkronSekarang=function(){ sinkron().then(function(){ pesan('Selesai'); })
 AKSI.statSekarang=function(){ kirim({action:'statistikSekarang'}).then(function(){ S.stat.versi=''; return sinkron(); }).then(function(){ pesan('Saran diperbarui'); }).catch(function(e){ pesan(e.message,true); }); };
 AKSI.keluarPemilik=function(){ delete S.cfg.pinPemilik; simpan('cfg',S.cfg); ke('beranda'); };
 function muatLaporanBulan(){
-  var th=S.d.tahun||new Date().getFullYear();
+  if(S.memuatLap) return; S.memuatLap=true;
+  var e=$('lapBulan'); if(e&&!S.lap) e.innerHTML='<p class="muted">Memuat...</p>';
+  var th=new Date().getFullYear();
   sinkron().then(function(){ return kirim({action:'laporanBulan',tahun:th}); }).then(function(L){
-    var e=$('lapBulan'); if(!e) return; S.d.L=L;
-    var m=S.d.bulan!=null?S.d.bulan:new Date().getMonth(), b=L.bulan[m], NB=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-    var row=function(l,v,t){ return '<tr'+(t?' class="tebal"':'')+'><td>'+esc(l)+'</td><td>'+rp(v)+'</td></tr>'; };
-    var h='<div class="pil">'+NB.map(function(x,i){ return '<button style="flex:1 1 22%;min-height:44px" class="'+(i===m?'on':'')+'" data-aksi="pilihBulan" data-v="'+i+'">'+x+'</button>'; }).join('')+'</div>';
-    h+='<div class="kartu" style="margin-top:12px"><b>Laba Rugi '+NB[m]+' '+th+'</b><table class="tabel">';
-    Object.keys(b.pendapatan).forEach(function(k){ h+=row(L.nama[k],b.pendapatan[k]); });
-    h+=row('Total pendapatan',b.totalPendapatan,1)+row('Harga pokok penjualan',-b.hpp)+row('Laba kotor',b.labaKotor,1);
-    Object.keys(b.beban).forEach(function(k){ h+=row(L.nama[k],-b.beban[k]); });
-    h+=row('Total biaya',-b.totalBeban,1)+row('LABA BERSIH',b.labaBersih,1)+'</table></div>';
-    var nr=b.neraca;
-    h+='<div class="kartu"><b>Neraca akhir '+NB[m]+' '+th+'</b><table class="tabel">';
-    Object.keys(nr.aset).forEach(function(k){ if(nr.aset[k]) h+=row(L.nama[k],nr.aset[k]); });
-    h+=row('Total aset',nr.totalAset,1);
-    Object.keys(nr.kewajiban).forEach(function(k){ h+=row(L.nama[k],nr.kewajiban[k]); });
-    h+=row('Modal awal',nr.modalAwal)+row('Tambahan modal (termasuk stok awal barang)',nr.modalTambah)+row('Pengambilan pemilik',-nr.prive)+row('Laba tahun lalu',nr.labaTahunLalu)+row('Laba tahun ini',nr.labaTahunIni);
-    h+=row('Total kewajiban + ekuitas',nr.totalKewajiban+nr.totalEkuitas,1)+'</table>'+(Math.abs(nr.selisih)>1?'<p class="buruk">Selisih '+rp(nr.selisih)+'</p>':'<p class="baik" style="font-weight:700">Seimbang ✔</p>')+'</div>';
-    e.innerHTML=h;
-  }).catch(function(x){ var e=$('lapBulan'); if(e) e.innerHTML='<p class="muted">Gagal memuat: '+esc(x.message)+'</p>'; });
+    S.lap={L:L,t:Date.now()}; S.memuatLap=false;
+    var e2=$('lapBulan'); if(e2) e2.innerHTML=gambarLaporan();
+  }).catch(function(x){ S.memuatLap=false; var e2=$('lapBulan'); if(e2&&!S.lap) e2.innerHTML='<p class="muted">Gagal memuat ('+esc(/fetch|abort/i.test(x.message)?'tidak ada internet':x.message)+'). Ketuk Perbarui untuk mencoba lagi.</p>'; else pesan('Laporan gagal diperbarui',true); });
 }
-AKSI.pilihBulan=function(d){ S.d.bulan=+d.v; muatLaporanBulan(); };
+function gambarLaporan(){
+  if(!S.lap) return '<p class="muted">'+(S.memuatLap?'Memuat...':navigator.onLine===false?'Perlu internet untuk memuat laporan.':'Memuat...')+'</p>';
+  var L=S.lap.L, th=L.tahun, m=S.bulanLap!=null?S.bulanLap:new Date().getMonth(), b=L.bulan[m], NB=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var row=function(l,v,t){ return '<tr'+(t?' class="tebal"':'')+'><td>'+esc(l)+'</td><td>'+rp(v)+'</td></tr>'; };
+  var h='<p class="muted" style="margin-top:0">Data per '+jam(S.lap.t)+(S.memuatLap?' · sedang diperbarui...':'')+'</p><div class="pil">'+NB.map(function(x,i){ return '<button style="flex:1 1 22%;min-height:44px" class="'+(i===m?'on':'')+'" data-aksi="pilihBulan" data-v="'+i+'">'+x+'</button>'; }).join('')+'</div>';
+  h+='<div class="kartu" style="margin-top:12px"><b>Laba Rugi '+NB[m]+' '+th+'</b><table class="tabel">';
+  Object.keys(b.pendapatan).forEach(function(k){ h+=row(L.nama[k],b.pendapatan[k]); });
+  h+=row('Total pendapatan',b.totalPendapatan,1)+row('Harga pokok penjualan',-b.hpp)+row('Laba kotor',b.labaKotor,1);
+  Object.keys(b.beban).forEach(function(k){ h+=row(L.nama[k],-b.beban[k]); });
+  h+=row('Total biaya',-b.totalBeban,1)+row('LABA BERSIH',b.labaBersih,1)+'</table></div>';
+  var nr=b.neraca;
+  h+='<div class="kartu"><b>Neraca akhir '+NB[m]+' '+th+'</b><table class="tabel">';
+  Object.keys(nr.aset).forEach(function(k){ if(nr.aset[k]) h+=row(L.nama[k],nr.aset[k]); });
+  h+=row('Total aset',nr.totalAset,1);
+  Object.keys(nr.kewajiban).forEach(function(k){ h+=row(L.nama[k],nr.kewajiban[k]); });
+  h+=row('Modal awal',nr.modalAwal)+row('Tambahan modal (termasuk stok awal barang)',nr.modalTambah)+row('Pengambilan pemilik',-nr.prive)+row('Laba tahun lalu',nr.labaTahunLalu)+row('Laba tahun ini',nr.labaTahunIni);
+  h+=row('Total kewajiban + ekuitas',nr.totalKewajiban+nr.totalEkuitas,1)+'</table>'+(Math.abs(nr.selisih)>1?'<p class="buruk">Selisih '+rp(nr.selisih)+'</p>':'<p class="baik" style="font-weight:700">Seimbang ✔</p>')+'</div>';
+  return h;
+}
+AKSI.segarLaporan=function(){ if(S.memuatLap) return; var e=$('lapBulan'); if(e&&S.lap) e.querySelector('p').textContent='Data per '+jam(S.lap.t)+' · sedang diperbarui...'; muatLaporanBulan(); };
+AKSI.pilihBulan=function(d){ S.bulanLap=+d.v; var e=$('lapBulan'); if(e) e.innerHTML=gambarLaporan(); };
 
 /* ---------------------------------------------------------------- mulai */
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) navigator.serviceWorker.register('sw.js');
